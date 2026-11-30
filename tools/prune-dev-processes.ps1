@@ -12,18 +12,24 @@
 #   gcloud-hang  gcloud 명령(python gcloud.py) — 인증 만료로 멈춘 것                         > 15분
 #   감싸는 래퍼(qa 스크립트 node·npx·cmd·flutter 의 dart)까지 하위 프로세스째 끈다.
 #
+# 예외 — 메모리 기준:
+#   dart-ls      Dart 언어 서버(dart language-server)                                       > 8GB
+#                분석 대상이 3개뿐이어도 2~3일 켜 두면 7~9GB 까지 커진다(2026-11-27·30 실측).
+#                끄면 VS Code Dart 확장이 곧바로 다시 띄운다 — 몇 분 동안 분석·자동완성이 느려질 뿐이다.
+#
 # "부모 세션이 끝났는가"는 쓰지 않는다: Git Bash 는 명령을 넘기며 부모 프로세스가 먼저 사라지는 일이 있어,
 # 살아 있는 세션의 flutter 서버도 고아처럼 보인다(2026-11-27 실측). 시간 기준만 안전하다.
 #
 # 사용법:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 -DryRun
-#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 [-QaBrowserHours 12] [-DevServerHours 24] [-GcloudMinutes 15]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 [-QaBrowserHours 12] [-DevServerHours 24] [-GcloudMinutes 15] [-DartLsMaxGB 8]
 #   정기 실행 등록은 README 「개발 프로세스 자동 정리」 절.
 
-param([switch]$DryRun, [double]$QaBrowserHours = 12, [double]$DevServerHours = 24, [double]$GcloudMinutes = 15)
+param([switch]$DryRun, [double]$QaBrowserHours = 12, [double]$DevServerHours = 24, [double]$GcloudMinutes = 15, [double]$DartLsMaxGB = 8)
 
 $now = Get-Date
 $all = @(Get-CimInstance Win32_Process)
+$pv = @{}; Get-Process | ForEach-Object { $pv[[int]$_.Id] = $_.PrivateMemorySize64 }
 $byId = @{}; foreach ($p in $all) { $byId[[int]$p.ProcessId] = $p }
 $kids = @{}; foreach ($p in $all) { $k = [int]$p.ParentProcessId; if (!$kids[$k]) { $kids[$k] = @() }; $kids[$k] += $p }
 $limitMin = @{ 'qa-browser' = $QaBrowserHours * 60; 'dev-server' = $DevServerHours * 60; 'gcloud-hang' = $GcloudMinutes }
@@ -42,6 +48,7 @@ function Get-Kind($p) {
     return $null
   }
   if ($p.Name -eq 'node.exe' -and $c -match '[\\/]vite[\\/]bin[\\/]vite\.js|next(\.js)?"? dev|webpack(-cli)?"? serve|webpack-dev-server') { return 'dev-server' }
+  if ($p.Name -eq 'dart.exe' -and $c -match '\blanguage-server\b') { return 'dart-ls' }
   if ($p.Name -eq 'dart.exe' -and $c -match 'flutter_tools\.snapshot"? run .*-d web-server') { return 'dev-server' }
   if ($p.Name -eq 'python.exe' -and $c -match 'gcloud\.py') { return 'gcloud-hang' }
   return $null
@@ -70,6 +77,12 @@ foreach ($p in $all) {
   $kind = Get-Kind $p
   if (!$kind) { continue }
   $ageMin = ($now - $p.CreationDate).TotalMinutes
+  if ($kind -eq 'dart-ls') {
+    # 메모리 기준. 에디터가 다시 띄우므로 언어 서버 자신(과 그 하위)만 끈다
+    if ($pv[[int]$p.ProcessId] -le $DartLsMaxGB * 1GB) { continue }
+    $plans[[int]$p.ProcessId] = [pscustomobject]@{ Root = $p; Kind = $kind; Target = $p; AgeMin = $ageMin }
+    continue
+  }
   if ($ageMin -le $limitMin[$kind]) { continue }
   $root = Get-UnitRoot $p
   if (!$plans.ContainsKey([int]$root.ProcessId)) { $plans[[int]$root.ProcessId] = [pscustomobject]@{ Root = $root; Kind = $kind; Target = $p; AgeMin = $ageMin } }
@@ -79,7 +92,6 @@ foreach ($p in $all) {
 $covered = @{}
 foreach ($pl in $plans.Values) { foreach ($t in (Get-Tree $pl.Root.ProcessId)) { $covered[[int]$t.ProcessId] = $true } }
 
-$pv = @{}; Get-Process | ForEach-Object { $pv[[int]$_.Id] = $_.PrivateMemorySize64 }
 $freed = 0; $count = 0
 "== prune-dev-processes $($now.ToString('yyyy-MM-dd HH:mm:ss')) dry_run=$([bool]$DryRun)"
 foreach ($pl in ($plans.Values | Sort-Object Kind)) {
@@ -90,6 +102,7 @@ foreach ($pl in ($plans.Values | Sort-Object Kind)) {
   $label = if ($c -match 'user-data-dir="?([^"]+?)"?( --|$)') { Split-Path $Matches[1] -Leaf }
            elseif ($c -match 'worktrees[\\/]([^\\/"]+)') { $Matches[1] }
            elseif ($c -match 'gcloud\.py"? (.{0,60})') { "gcloud $($Matches[1])" }
+           elseif ($pl.Kind -eq 'dart-ls') { 'dart language-server (editor restarts it)' }
            else { $c.Substring(0, [math]::Min(80, $c.Length)) }
   $port = if ($c -match '--(web-)?port[ =](\d+)') { " port=$($Matches[2])" } else { '' }
   $line = "{0,-11} {1,6:N2}GB n={2,-3} start={3:MM-dd HH:mm} age={4:N1}h {5}{6}" -f $pl.Kind, ($mem / 1GB), $tree.Count, $pl.Target.CreationDate, ($pl.AgeMin / 60), $label, $port
