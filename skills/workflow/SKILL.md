@@ -44,11 +44,12 @@ Step 5  리뷰         서브에이전트 적대적 리뷰 (필수, PR 전 최�
 Step 6  PR+확인      PR 생성 → 티켓 remotelink 연결 → 개발 서버 실행
 Step 6-b 운영 승격    정기 릴리즈(dev→main 통째, 완료 작업만 릴리즈 노트에 기재) · 핫픽스만 체리픽+당일 역머지
 Step 7  리뷰 루프    사용자 피드백 → 코드 개선 → 티켓 업데이트
-Step 8  종결         티켓 Done → 컨플루언스 문서화 → 이 세션이 만든 포트·워크트리 정리 (남기면 목록 보고)
+Step 8  종결         티켓 Done → 문서화(정책 정본·게시본 갱신) → 이 세션이 만든 포트·워크트리 정리 (남기면 목록 보고)
 ```
 
 **규칙:**
 - step 전환 시 번호 명시. 건너뛰기·자의적 생략 금지.
+- 기획이 확정된 범위(확정 티켓·사용자가 정한 안)는 Step 2~5 를 단계마다 묻지 않고 PR 생성까지 진행한다. 정한 것은 보고에 모아 알린다. 머지·배포·운영 데이터 변경은 예외 없이 건별 승인.
 - Step 4 검증 실패 → 코드 수정 후 재검증. 실패 상태에서 Step 5 진입 금지.
 - 실행 환경(PATH, lint 명령어)은 `skills/workflow-env/SKILL.md` 참조.
 - **세션 제목** = `[단계: 남은 일] 티켓 요약` — 단계는 Jira 상태와 같은 말 `진행 중`·`리뷰`(완료·릴리즈 PR 기재)·`운영남음`(반영 뒤 확인 남음)·`완료`, 남은 일은 짧게(`[운영남음: 배너 등록·iOS 배지] KM-763 검색 UX`). 에이전트는 제목을 직접 못 바꾸므로 단계가 바뀔 때 보고 끝에 `/rename …` 한 줄을 제안한다
@@ -102,8 +103,7 @@ INDEX_REPO=$(cd "$REPO_ROOT/.." && pwd)   # 서브 레포의 부모 = 인덱스 
 mkdir -p "$INDEX_REPO/worktrees"
 
 cd "$REPO_ROOT"
-git fetch origin
-git pull   # dev 최신화 필수 — 워크트리는 항상 최신 origin/dev 기준으로 생성
+git fetch origin   # pull 금지 — 서브 레포 체크아웃은 여러 세션이 공유한다. 워크트리는 origin/dev 에서 바로 딴다
 git worktree add "$INDEX_REPO/worktrees/{TICKET-ID}-{sub-repo-name}-{feature-en}" \
   -b feat/{TICKET-ID}-{sub-repo-name}-{feature-en} origin/dev
 cd "$INDEX_REPO/worktrees/{TICKET-ID}-{sub-repo-name}-{feature-en}"
@@ -121,7 +121,9 @@ cd "$INDEX_REPO/worktrees/{TICKET-ID}-{sub-repo-name}-{feature-en}"
 
 **예시:**
 - 디렉토리: `kuru/worktrees/KM-175-kuru-mobile-image-tile/`
-- 브랜치: `feat/KM-175-image-tile`
+- 브랜치: `feat/KM-175-kuru-mobile-image-tile`
+
+> 조사·원인 분석도 로컬 체크아웃이 아니라 `git fetch` 뒤 `origin/dev` 기준으로 한다(`git grep … origin/dev`, `git show origin/dev:<경로>`).
 
 ---
 
@@ -228,6 +230,13 @@ gh pr list --head $(git branch --show-current) --state all
 - 서로를 가리키는 코멘트 한 줄씩(`짝 PR: org/repo#N`) — GitHub 가 상대 PR 타임라인에 연결을 띄운다
 - 티켓 키가 서로 달라도(BE·FE 하위 작업이 갈린 경우) 이 표로 묶는다. 키만으로는 짝인지 알 수 없다
 
+**머지 (dev 포함 건별 사용자 승인)**
+- 승인 판정: 머지만 묻는 질문에 대한 명시적 답(「머지 ㄱㄱ」)만 승인이다. 에이전트의 통보(「머지하겠습니다」)·모호한 답(「ㅇㅋ」 「확인해볼게」)·다른 질문과 섞인 답은 승인이 아니다 — 다시 묻는다. 「CI 통과하면 머지」처럼 조건부 승인은 그 조건을 확인한 뒤에만
+- 묻기 전에 리뷰(Step 5)를 끝내고 결과를 보고한다
+- 머지 직전: `gh pr checks` 가 **전부 pass** 인지 출력 문자열로 확인한다(`--watch` 종료 코드·pending 은 통과가 아니다). 백그라운드 CI 대기 명령에 머지를 붙이지 않는다 — 대기 결과를 받은 뒤 이 체크를 하고 머지한다
+- 연쇄 머지(서버 → 화면, dev → 역머지)는 단계마다 `gh pr view --json state` 가 `MERGED` 인지 확인하고 다음으로 간다
+- 커밋을 합칠 때는 `git reset --soft $(git merge-base HEAD origin/<base>)` — `origin/<base>` 로 바로 reset 하면 그 사이 base 변경이 되돌려진다
+
 PR 생성 후:
 - 티켓 remotelink 자동 연결 (jira-tickets 스킬 → `qa` 단계)
 - 클라이언트(UI) 프로젝트: 개발 서버를 **빈 포트에 새로** 띄워 결과 제공 — 기존 포트 프로세스 종료 금지 (아래 "로컬 리소스 규칙")
@@ -239,13 +248,13 @@ PR 생성 후:
 
 ## Step 6-b. 운영 승격 (dev → main)
 
-**기본 = 정기 릴리즈** (주기는 워크스페이스 결정 — kuru: 화·목 오후, 스토어 앱 포함)
+**기본 = 정기 릴리즈** (주기·대상은 워크스페이스 결정 — 워크스페이스의 workflow-env 참조)
 - 레포별 dev→main **통째** PR. 승인은 릴리즈마다 「포함 PR 목록·영향 표」 1회
 - 서버 먼저, 그다음 화면. 짝은 **티켓 키**로 묶어 본다 — 브랜치·PR 제목에 같은 키(`[KBO-950] …`), 표는 티켓별로 짝 상태 표시. 키가 다른 짝은 PR 설명의 「🔗 짝 PR」 표(Step 6)로 묶는다
 - dev 는 QA 자리라 **작업 중이어도 머지할 수 있다**. 대신 dev 가 통째로 나가므로, 무엇이 완료인지는 릴리즈 PR 기재로 가린다(아래). 단 작업 중인 것을 dev 에 넣는 세션은 「이대로 운영에 나가도 무해한가」를 그 자리에서 판단하고, 무해하지 않으면 dev 머지를 미룬다 — 하나가 모든 레포 릴리즈를 막지 않게(환경변수 기능 잠금으로 우회하지 않는다)
 - **릴리즈 PR 은 상시로 열어 둔다** — 레포 dev 에 운영에 나갈 것이 처음 생기면 바로 dev→main PR(「운영 반영 (dev → main) — …」)을 연다. 이미 있으면 새로 만들지 않는다. 배포일 라벨 `release/YYYY-MM-DD` 를 붙여 레포를 넘어 한 릴리즈로 묶는다(목록 = `gh search prs --owner <org> --label release/…`), 밀리면 라벨을 바꾼다
 - **완료된 작업만** 릴리즈 PR 에 **댓글**로 기재한다 = 릴리즈 노트 한 줄: 티켓·PR, 바뀌는 점, 짝·순서, 반영일에 할 일. 작업 중이면 기재하지 않고, 완료될 때 기재한다. 본문은 고치지 않는다(여러 세션이 고치면 서로 덮어쓴다). 짝이 다른 레포에 있으면 짝도 그쪽 릴리즈 PR 에 기재됐는지 함께 본다 — 화면만 나가고 서버가 안 나가는 조합은 금지, 서버만 먼저는 하위 호환이면 기재 가능
-- **기재 마감** = 배포일 라벨 날짜의 릴리즈 머지 시점. 그때까지 기재된 것만 이번 릴리즈 노트에 넣고, 늦은 기재는 다음 릴리즈로 넘긴다(라벨을 다음 날짜로)
+- **기재 마감** = 배포일 라벨 날짜의 릴리즈 머지 시점. 그때까지 기재된 것만 이번 릴리즈 노트에 넣는다. **dev 는 통째로 나간다** — 커밋을 골라 빼거나 다음 릴리즈로 미루지 않는다. 미룰 수 있는 것은 노트 기재뿐이고, 운영에 나가면 안 되는 커밋은 되돌린다(dev 에 넣지 않는 것이 먼저)
 
 **핫픽스** (정기 외 급한 것만)
 - main 에서 `hotfix/<티켓>` — 서버·화면 짝을 함께 체리픽해 함께 낸다
@@ -260,3 +269,119 @@ PR 생성 후:
 - 동승을 배포 후 발견하면 배포 런 즉시 취소, 재구성은 사용자 결정
 
 
+---
+
+## Step 7. 리뷰 루프
+
+사용자 종결 선언 전까지:
+- 피드백 반영 → 코드 개선
+- Jira 코멘트 업데이트 (확정 변경 사항만, 이유 한 줄 포함)
+- 정적 검증 + 서브에이전트 리뷰 반복 (로직·데이터 경로를 바꾸는 변경이 들어가면 적대적 리뷰 재실행)
+
+---
+
+## Step 8. 종결
+
+**순서대로:**
+
+**1. 티켓 Done 전환 + 구현 내용 코멘트** (jira-tickets 스킬 → `act` 단계)
+
+```bash
+REPO_ROOT=$(git rev-parse --git-common-dir | xargs dirname)
+source "$REPO_ROOT/../agent-common-workflow/.env.local"
+# 상태 Done 전환 + 코멘트 (PR 링크 포함)
+# transition-id는 프로젝트 skills/jira-tickets/SKILL.md 참조
+```
+
+**2. 문서화** (사용자 확인)
+- 워크스페이스에 정책 정본(규칙 목록·게시본 — 예: 주문 정책서)이 있으면 **그것을 고치는 것이 문서화**다. 별도 정책 md 를 만들지 않는다
+- 새 기능의 사용 안내는 `ui-mockup` 완성본(실제 화면 캔버스)·기존 게시본 갱신으로. 팀에 알릴 때는 `communication` 「팀 전달 메시지」
+- 정본이 없는 워크스페이스만 `writing-policy`(7-a 기획·7-b 기술)를 쓰고, 게시 위치(Confluence 등)는 그 워크스페이스 규칙을 따른다
+
+**3. 이 세션이 만든 포트·워크트리 정리** (아래 "로컬 리소스 규칙" 준수, 사용자 확인)
+
+- 포트: **이 세션이 띄운 PID만** 종료
+- 워크트리: PR MERGED + 미커밋 없음 + 머지 후 추가 커밋 없음을 확인한 뒤 제거
+- 사용자가 "나중에"라고 하면 그대로 두되, **남긴 워크트리 경로·포트·PID를 종결 보고에 목록으로 남긴다.** 말없이 남기고 끝내지 않는다 — 워크트리가 수백 개씩 쌓이는 원인이 이것이다
+
+---
+
+## 로컬 리소스 규칙 (포트·워크트리)
+
+같은 머신에서 여러 세션과 사용자 프로세스가 동시에 돈다. **이 세션이 만든 것만 정리하고, 남이 만든 것은 건드리지 않는다.**
+
+### 포트
+
+- **점유된 포트에 띄우지 않는다.** 기본 포트가 사용 중이면 그 프로세스를 죽이지 말고 빈 포트를 새로 잡는다
+- 점유 프로세스 kill 금지 — 다른 세션의 개발 서버이거나 사용자가 띄운 앱일 수 있다
+- 프로세스명 기준 일괄 종료(`taskkill /IM ...`, `pkill ...`) 금지. 사용자 브라우저·다른 세션까지 같이 죽는다
+- 띄운 포트와 PID를 기록해두고, 결과를 줄 때 URL과 함께 알린다
+
+```bash
+PORT={기본포트}   # 서브 레포 CLAUDE.md 참조
+
+# Windows (Git Bash) — 반드시 전체 경로. Git Bash PATH에 netstat가 없는 환경이 있고,
+# 그러면 grep이 조용히 실패해 점유된 포트를 "빈 포트"로 오판한다 (2026-09-11 실측)
+NETSTAT=/c/Windows/System32/NETSTAT.EXE
+[ -x "$NETSTAT" ] && "$NETSTAT" -ano | grep -q LISTENING || { echo "포트 조회 불가 — 중단"; exit 1; }
+while "$NETSTAT" -ano | grep -q ":$PORT .*LISTENING"; do PORT=$((PORT+1)); done
+
+# macOS / Linux
+command -v lsof >/dev/null || { echo "lsof 없음 — 중단"; exit 1; }
+while lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; do PORT=$((PORT+1)); done
+
+echo "사용 포트: $PORT"
+```
+
+> 조회 도구가 없거나 결과가 비면 **추정으로 진행하지 말고 멈춘다.** "점유 없음"과 "조회 실패"를 구분하지 못하면 다른 세션 서버와 같은 포트를 잡는다.
+
+### 워크트리
+
+- 만든 워크트리 경로를 기록해둔다 (종결 보고에 사용)
+- **제거 시점**: 해당 브랜치의 PR이 MERGED 된 뒤
+- **제거 전 확인** — 하나라도 걸리면 제거하지 말고 사용자에게 보고:
+
+```bash
+path="$INDEX_REPO/worktrees/{워크트리명}"; branch="{브랜치}"
+git -C "$path" status --porcelain                         # 비어 있어야 함 (미커밋 없음)
+head=$(gh pr list --head "$branch" --state merged --json headRefOid -q '.[0].headRefOid')
+git -C "$path" log --oneline "$head"..HEAD                # 비어 있어야 함 (머지 후 추가 커밋 없음)
+git worktree remove "$path"
+```
+
+- **정기 정리는 자동** — `tools/prune-worktrees.sh` 가 머신 스케줄러로 매일 돌며, 수정 없고 머지된 지 3일 지난 워크트리를 지운다(브랜치·커밋은 남음). 에이전트가 남의 워크트리까지 후보를 뽑아 정리하지 않는다. 등록은 머신 구성 때 1회 — 절차는 이 레포 README 「워크트리 자동 정리」
+
+---
+
+## 예외 경로
+
+| 예외 | 조건 | 처리 |
+|------|------|------|
+| A. 경량 사이클 | 코드 변경 없는 설정·문서 수정 | Step 2·3 생략. 정적 검증 필수 |
+| B. dev 직접 푸시 | 경량 사이클 + 사용자 명시 요청 | 워크트리 없이 직접 커밋 가능 |
+| C. 머지 충돌 | `git merge` 충돌 | 충돌 해결 + 재검증 후 Step 6 재진입 |
+| D. 세션 재개 | PR URL·브랜치명으로 재개 요청 | 아래 절차 |
+| E. 티켓 없음 | 기존 대화 방식으로 진입 | Step 0 생략 → 브레인스토밍·플랜 진행 → Step 3 완료 후 티켓 생성 → Step 4 진입 |
+
+**예외 D — 세션 재개:**
+
+`agent-bridge` 인계 기록을 받은 경우에는 해당 스킬의 상태 확인·인수 절차를 우선한다. 살아 있는 작업의 워크트리를 제거하거나 다시 생성하지 않고 미커밋 상태와 담당자를 확인한 뒤 재사용한다.
+
+```bash
+REPO_ROOT=$(git rev-parse --git-common-dir | xargs dirname)
+INDEX_REPO=$(cd "$REPO_ROOT/.." && pwd)
+
+gh pr view {PR_URL}                                                    # 브랜치명·상태 확인
+git worktree list                                                       # 기존 워크트리 확인 — 있으면 미커밋 확인 후 그대로 재사용(지우지 않는다)
+
+# 없을 때만 새로 만든다
+cd "$REPO_ROOT"
+git fetch origin feat/{TICKET-ID}-{sub-repo-name}-{feature-en}
+git worktree add "$INDEX_REPO/worktrees/{TICKET-ID}-{sub-repo-name}-{feature-en}" feat/{TICKET-ID}-{sub-repo-name}-{feature-en}
+# 의존성 재설치 (skills/workflow-env/SKILL.md 참조)
+
+# context.md 재생성 — jira-tickets 스킬 → "context.md 생성" 실행
+git log --oneline -5 && git diff origin/dev...HEAD --stat  # 상태 보고
+```
+
+상태 보고 후 사용자 확인을 받고 이어갈 step 결정.
