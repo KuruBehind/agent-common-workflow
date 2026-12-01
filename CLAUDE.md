@@ -14,8 +14,9 @@
 
 ## 나머지 공통 스킬은 사용자 스코프에서 조건부 로드됩니다
 
-`brainstorming`·`writing-plans`·`jira-tickets`·`subagent-dev`·`writing-policy`·`gcloud`·
-`firebase-deploy-safety`·`ralph-loop`·`cost-proportionality-review`·`diagnosing-bugs`·`git-guardrails`
+`skills/` 의 나머지 전부(`brainstorming`·`writing-plans`·`jira-tickets`·`subagent-dev`·`writing-policy`·`gcloud`·
+`firebase-deploy-safety`·`ralph-loop`·`cost-proportionality-review`·`diagnosing-bugs`·`git-guardrails`·
+`e2e-qa`·`ui-mockup`·`artifact-publishing`·`agent-bridge`). 목록·용도는 `AGENTS.md` 라우팅 표가 정본.
 
 `tools/sync-agent-skills.sh`가 `skills/`를 `~/.claude/skills/`(Claude)와 `~/.agents/skills/`(Codex)에
 복사하므로, **크로스레포 접근 없이** 관련 작업에서 description 매칭으로 자동 로드됩니다.

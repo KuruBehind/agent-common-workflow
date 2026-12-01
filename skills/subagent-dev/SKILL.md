@@ -5,6 +5,10 @@ description: Use when executing implementation plans with independent tasks in t
 
 # Subagent-Driven Development
 
+> **우선 규칙 (이 워크스페이스 — 아래 원문과 충돌하면 이쪽을 따른다)**
+> - 아래의 `superpowers:*` 스킬은 이 환경에 없다. 대응: `using-git-worktrees` → `workflow` Step 1, `writing-plans` → `writing-plans`, `requesting-code-review` → `workflow` Step 5, `finishing-a-development-branch` → `workflow` Step 6~8.
+> - 머지는 dev 포함 건별 사용자 승인(`workflow` Step 6 「머지」).
+
 Execute plan by dispatching fresh subagent per task, with two-stage review after each: spec compliance review first, then code quality review.
 
 **Why subagents:** You delegate tasks to specialized agents with isolated context. By precisely crafting their instructions and context, you ensure they stay focused and succeed at their task. They should never inherit your session's context or history — you construct exactly what they need. This also preserves your own context for coordination work.

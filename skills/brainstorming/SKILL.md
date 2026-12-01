@@ -5,6 +5,12 @@ description: "You MUST use this before any creative work - creating features, bu
 
 # Brainstorming Ideas Into Designs
 
+> **우선 규칙 (이 워크스페이스 — 아래 원문과 충돌하면 이쪽을 따른다)**
+> - 설계 문서는 **로컬에만** 둔다(워크트리의 `docs/superpowers/specs/` 등). `git add`·커밋·PR 금지 — PR 에는 실제 코드만.
+> - 화면 시안은 아래 「Visual Companion」(로컬 HTML) 대신 `ui-mockup` 스킬(실제 화면 캡처 + Design 캔버스)을 쓴다.
+> - 브레인스토밍은 대화로 한다. 혼자 문서를 완성하지 말고, 기록은 결정이 끝난 뒤 한 번.
+> - 설계는 핵심만 담은 간소안부터. 보강은 2차로 따로 제안한다.
+
 Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
 
 Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and get user approval.
