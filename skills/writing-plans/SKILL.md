@@ -5,6 +5,10 @@ description: Use when you have a spec or requirements for a multi-step task, bef
 
 # Writing Plans
 
+> **우선 규칙 (이 워크스페이스 — 아래 원문과 충돌하면 이쪽을 따른다)**
+> - 플랜 문서는 **로컬에만** 둔다. 플랜 파일 자체를 `git add`·커밋하지 않는다(아래 커밋 예시는 구현 코드 커밋을 말한다).
+> - 실행 단계(워크트리·PR·머지)는 `workflow` 스킬 Step 1·6 을 따른다.
+
 ## Overview
 
 Write comprehensive implementation plans assuming the engineer has zero context for our codebase and questionable taste. Document everything they need to know: which files to touch for each task, code, testing, docs they might need to check, how to test it. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
