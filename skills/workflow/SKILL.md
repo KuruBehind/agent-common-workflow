@@ -261,6 +261,7 @@ PR 생성 후:
 **핫픽스** (정기 외 급한 것만)
 - main 에서 `hotfix/<티켓>` — 서버·화면 짝을 함께 체리픽해 함께 낸다
 - 운영 반영 **같은 날** main→dev 역머지 PR(자동 생성분 `sync/<운영 브랜치>-to-dev` 있으면 그것)을 merge commit 으로 머지
+- **역머지 PR 의 head 는 반드시 임시 브랜치** — 운영 브랜치(main·main-web 등)를 head 로 PR 을 열지 않는다. `git push origin origin/<운영 브랜치>:refs/heads/sync/<운영 브랜치>-to-dev-<MMDD>` 로 만든 브랜치에서 dev 로 PR 을 연다. 레포 설정 「머지 시 head 브랜치 자동 삭제」(`delete_branch_on_merge`)가 켜져 있으면 삭제 옵션을 안 줘도 운영 브랜치가 지워지고, 브랜치 보호는 무료 요금제라 쓸 수 없다(2026-12-01 asp main·mobile main-web 연속 삭제). 머지 뒤 `git ls-remote origin <운영 브랜치>` 로 남아 있는지 확인 — 없으면 즉시 같은 SHA 로 복구(복구 push 가 운영 배포를 다시 돌린다)
 - 완료 확인: `git merge-base --is-ancestor origin/<운영 브랜치> origin/dev`
 
 **공통**
