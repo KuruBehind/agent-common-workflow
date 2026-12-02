@@ -8,7 +8,7 @@
 # 대상과 기준 (실행 시간만 본다):
 #   qa-browser   임시 프로필(%TEMP% 아래 user-data-dir)로 뜬 chrome / chrome-headless-shell  > 12시간
 #                — 사용자 본인 Chrome(기본 프로필)은 절대 대상 아님
-#   dev-server   vite·next dev·webpack serve·`flutter run -d web-server`                    > 24시간
+#   dev-server   vite·next dev·webpack serve·storybook dev·`flutter run -d web-server`      > 12시간
 #   gcloud-hang  gcloud 명령(python gcloud.py) — 인증 만료로 멈춘 것                         > 15분
 #   감싸는 래퍼(qa 스크립트 node·npx·cmd·flutter 의 dart)까지 하위 프로세스째 끈다.
 #
@@ -22,10 +22,10 @@
 #
 # 사용법:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 -DryRun
-#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 [-QaBrowserHours 12] [-DevServerHours 24] [-GcloudMinutes 15] [-DartLsMaxGB 8]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 [-QaBrowserHours 12] [-DevServerHours 12] [-GcloudMinutes 15] [-DartLsMaxGB 8]
 #   정기 실행 등록은 README 「개발 프로세스 자동 정리」 절.
 
-param([switch]$DryRun, [double]$QaBrowserHours = 12, [double]$DevServerHours = 24, [double]$GcloudMinutes = 15, [double]$DartLsMaxGB = 8)
+param([switch]$DryRun, [double]$QaBrowserHours = 12, [double]$DevServerHours = 12, [double]$GcloudMinutes = 15, [double]$DartLsMaxGB = 8)
 
 $now = Get-Date
 $all = @(Get-CimInstance Win32_Process)
@@ -47,7 +47,7 @@ function Get-Kind($p) {
     if ($c -match 'user-data-dir="?[^"]*[\\/](Temp|tmp)[\\/]') { return 'qa-browser' }
     return $null
   }
-  if ($p.Name -eq 'node.exe' -and $c -match '[\\/]vite[\\/]bin[\\/]vite\.js|next(\.js)?"? dev|webpack(-cli)?"? serve|webpack-dev-server') { return 'dev-server' }
+  if ($p.Name -eq 'node.exe' -and $c -match '[\\/]vite[\\/]bin[\\/]vite\.js|next(\.js)?"? dev|webpack(-cli)?"? serve|webpack-dev-server|[\\/]storybook[\\/]dist[\\/]bin[\\/]|storybook"? dev') { return 'dev-server' }
   if ($p.Name -eq 'dart.exe' -and $c -match '\blanguage-server\b') { return 'dart-ls' }
   if ($p.Name -eq 'dart.exe' -and $c -match 'flutter_tools\.snapshot"? run .*-d web-server') { return 'dev-server' }
   if ($p.Name -eq 'python.exe' -and $c -match 'gcloud\.py') { return 'gcloud-hang' }

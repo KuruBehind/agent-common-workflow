@@ -48,7 +48,7 @@ Register-ScheduledTask -TaskName prune-worktrees -Action $act -Trigger $trg -Set
 
 세션이 끝나도 QA 브라우저·vite/flutter 웹 서버·멈춘 gcloud 가 남아 메모리를 채운다
 (한 머신 커밋 메모리 99%, 잔여물 약 27GB — 2026-11-27). `tools/prune-dev-processes.ps1` 이 실행 시간 기준으로 정리한다:
-임시 프로필 QA 브라우저 12시간·개발 서버 24시간·gcloud 15분 초과. 사용자 본인 Chrome(기본 프로필)은 대상이 아니다.
+임시 프로필 QA 브라우저 12시간·개발 서버(vite·Storybook 등) 12시간·gcloud 15분 초과. 사용자 본인 Chrome(기본 프로필)은 대상이 아니다.
 Dart 언어 서버만은 메모리 기준이다 — 8GB 를 넘으면 끄고, VS Code Dart 확장이 곧바로 다시 띄운다(2~3일이면 7~9GB 까지 커짐, 2026-11-30).
 
 미리보기:
