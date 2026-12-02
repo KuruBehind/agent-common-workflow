@@ -29,8 +29,9 @@ bash ~/Desktop/dev/agent-common-workflow/tools/prune-worktrees.sh --dry-run ~/De
 
 ```powershell
 $roots = '~/Desktop/dev/kuru'   # 인덱스 레포가 여럿이면 공백으로 나열: '~/Desktop/dev/kuru ~/Desktop/dev/pin'
-$cmd   = "bash ~/Desktop/dev/agent-common-workflow/tools/prune-worktrees.sh $roots >> ~/.prune-worktrees.log 2>&1"
-$act   = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"C:\Program Files\Git\bin\bash.exe`" -lc `"$cmd`""
+# 작업 폴더의 현재 브랜치가 아니라 origin/main 의 스크립트를 꺼내 실행한다(아래 「main 에서 실행」 참고)
+$cmd   = 'W=~/Desktop/dev/agent-common-workflow; git -C $W fetch -q origin main; F=/tmp/prune-worktrees.main.sh; git -C $W show origin/main:tools/prune-worktrees.sh > $F && bash $F ' + $roots
+$act   = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"C:\Program Files\Git\bin\bash.exe`" -lc `"{ $cmd; } >> ~/.prune-worktrees.log 2>&1`""
 $trg   = New-ScheduledTaskTrigger -Daily -At 12:30
 $set   = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 Register-ScheduledTask -TaskName prune-worktrees -Action $act -Trigger $trg -Settings $set -Force
@@ -39,10 +40,16 @@ Register-ScheduledTask -TaskName prune-worktrees -Action $act -Trigger $trg -Set
 **macOS** — `crontab -e` 에 한 줄 (잠자기로 놓친 실행은 건너뛴다):
 
 ```
-30 12 * * * bash ~/Desktop/dev/agent-common-workflow/tools/prune-worktrees.sh ~/Desktop/dev/<인덱스 레포> >> ~/.prune-worktrees.log 2>&1
+30 12 * * * { W=~/Desktop/dev/agent-common-workflow; git -C $W fetch -q origin main; F=/tmp/prune-worktrees.main.sh; git -C $W show origin/main:tools/prune-worktrees.sh > $F && bash $F ~/Desktop/dev/<인덱스 레포>; } >> ~/.prune-worktrees.log 2>&1
 ```
 
 결과는 `~/.prune-worktrees.log`. 등록 확인: Windows `Get-ScheduledTask prune-worktrees`, macOS `crontab -l`.
+
+> **main 에서 실행** — 이 폴더는 여러 세션이 브랜치를 바꿔 가며 쓴다. 정리 작업이 폴더 파일을 그대로 실행하면
+> 다른 세션의 작업 브랜치 스크립트(검토 전 코드)가 돌거나, 머지한 규칙이 그 세션이 main 으로 돌아올 때까지
+> 적용되지 않는다(2026-12-02). 그래서 매번 `fetch` 후 `git show origin/main:<경로>` 로 꺼내 실행한다 —
+> 폴더 브랜치·미커밋 수정과 무관하고, 머지 내용은 다음 실행부터 반영된다. fetch 가 실패하면 마지막으로 받은 main 으로 돈다.
+> 홈 경로에 공백이 없다고 가정한다(명령 안에 따옴표를 두지 않기 위해).
 
 ### 개발 프로세스 자동 정리 (Windows, 머신마다 1회 등록)
 
@@ -60,9 +67,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $HOME\Desktop\dev\agent-comm
 등록 (1시간마다, 창 없음, 관리자 권한 불필요):
 
 ```powershell
-$ps  = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-$arg = "--headless `"$ps`" -NoProfile -ExecutionPolicy Bypass -Command `"& '$HOME\Desktop\dev\agent-common-workflow\tools\prune-dev-processes.ps1' *>&1 | Out-File -Append -Encoding utf8 '$HOME\.prune-dev-processes.log'`""
-$act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $arg
+# origin/main 의 스크립트를 꺼내 실행 (위 「main 에서 실행」 참고)
+$cmd = 'W=~/Desktop/dev/agent-common-workflow; git -C $W fetch -q origin main; F=/tmp/prune-dev-processes.main.ps1; git -C $W show origin/main:tools/prune-dev-processes.ps1 > $F && $(cygpath $SYSTEMROOT)/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File $(cygpath -w $F)'
+$act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"C:\Program Files\Git\bin\bash.exe`" -lc `"{ $cmd; } >> ~/.prune-dev-processes.log 2>&1`""
 $trg = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 1)
 $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 Register-ScheduledTask -TaskName prune-dev-processes -Action $act -Trigger $trg -Settings $set -Force
