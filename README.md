@@ -55,7 +55,7 @@ Register-ScheduledTask -TaskName prune-worktrees -Action $act -Trigger $trg -Set
 
 세션이 끝나도 QA 브라우저·vite/flutter 웹 서버·멈춘 gcloud 가 남아 메모리를 채운다
 (한 머신 커밋 메모리 99%, 잔여물 약 27GB — 2026-11-27). `tools/prune-dev-processes.ps1` 이 실행 시간 기준으로 정리한다:
-임시 프로필 QA 브라우저 12시간·개발 서버(vite·Storybook 등) 12시간·gcloud 15분 초과. 사용자 본인 Chrome(기본 프로필)은 대상이 아니다.
+임시 프로필 QA 브라우저 12시간·개발 서버(vite·Storybook 등) 12시간·gcloud 15분 초과(인증 코드를 기다리는 `gcloud auth login` 은 12시간). 사용자 본인 Chrome(기본 프로필)은 대상이 아니다.
 Dart 언어 서버만은 메모리 기준이다 — 8GB 를 넘으면 끄고, VS Code Dart 확장이 곧바로 다시 띄운다(2~3일이면 7~9GB 까지 커짐, 2026-11-30).
 
 미리보기:
@@ -75,7 +75,7 @@ $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New
 Register-ScheduledTask -TaskName prune-dev-processes -Action $act -Trigger $trg -Settings $set -Force
 ```
 
-결과는 `~/.prune-dev-processes.log`. 기준을 바꾸려면 `-QaBrowserHours`·`-DevServerHours`·`-GcloudMinutes`·`-DartLsMaxGB` 를 붙인다.
+결과는 `~/.prune-dev-processes.log`. 기준을 바꾸려면 `-QaBrowserHours`·`-DevServerHours`·`-GcloudMinutes`·`-GcloudLoginHours`·`-DartLsMaxGB` 를 붙인다.
 
 > **에디터 설정도 함께** — 인덱스 루트를 VS Code 로 열면 언어 서버가 `worktrees/` 안 프로젝트를 전부 분석한다.
 > 인덱스 레포 `.vscode/settings.json` 에 `worktrees` 를 분석·감시·검색 제외로 둘 것

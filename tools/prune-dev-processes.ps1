@@ -10,6 +10,8 @@
 #                — 사용자 본인 Chrome(기본 프로필)은 절대 대상 아님
 #   dev-server   vite·next dev·webpack serve·storybook dev·`flutter run -d web-server`      > 12시간
 #   gcloud-hang  gcloud 명령(python gcloud.py) — 인증 만료로 멈춘 것                         > 15분
+#   gcloud-login `gcloud auth login`·`auth application-default login` — 사람이 인증 코드를
+#                넣기를 기다리는 중이라 15분 기준을 쓰지 않는다(2026-12-06·07 대기 중 로그인을 끊음) > 12시간
 #   감싸는 래퍼(qa 스크립트 node·npx·cmd·flutter 의 dart)까지 하위 프로세스째 끈다.
 #
 # 예외 — 메모리 기준:
@@ -22,17 +24,17 @@
 #
 # 사용법:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 -DryRun
-#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 [-QaBrowserHours 12] [-DevServerHours 12] [-GcloudMinutes 15] [-DartLsMaxGB 8]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File prune-dev-processes.ps1 [-QaBrowserHours 12] [-DevServerHours 12] [-GcloudMinutes 15] [-GcloudLoginHours 12] [-DartLsMaxGB 8]
 #   정기 실행 등록은 README 「개발 프로세스 자동 정리」 절.
 
-param([switch]$DryRun, [double]$QaBrowserHours = 12, [double]$DevServerHours = 12, [double]$GcloudMinutes = 15, [double]$DartLsMaxGB = 8)
+param([switch]$DryRun, [double]$QaBrowserHours = 12, [double]$DevServerHours = 12, [double]$GcloudMinutes = 15, [double]$GcloudLoginHours = 12, [double]$DartLsMaxGB = 8)
 
 $now = Get-Date
 $all = @(Get-CimInstance Win32_Process)
 $pv = @{}; Get-Process | ForEach-Object { $pv[[int]$_.Id] = $_.PrivateMemorySize64 }
 $byId = @{}; foreach ($p in $all) { $byId[[int]$p.ProcessId] = $p }
 $kids = @{}; foreach ($p in $all) { $k = [int]$p.ParentProcessId; if (!$kids[$k]) { $kids[$k] = @() }; $kids[$k] += $p }
-$limitMin = @{ 'qa-browser' = $QaBrowserHours * 60; 'dev-server' = $DevServerHours * 60; 'gcloud-hang' = $GcloudMinutes }
+$limitMin = @{ 'qa-browser' = $QaBrowserHours * 60; 'dev-server' = $DevServerHours * 60; 'gcloud-hang' = $GcloudMinutes; 'gcloud-login' = $GcloudLoginHours * 60 }
 
 function Get-Parent($p) {
   $par = $byId[[int]$p.ParentProcessId]
@@ -50,7 +52,11 @@ function Get-Kind($p) {
   if ($p.Name -eq 'node.exe' -and $c -match '[\\/]vite[\\/]bin[\\/]vite\.js|next(\.js)?"? dev|webpack(-cli)?"? serve|webpack-dev-server|[\\/]storybook[\\/]dist[\\/]bin[\\/]|storybook"? dev') { return 'dev-server' }
   if ($p.Name -eq 'dart.exe' -and $c -match '\blanguage-server\b') { return 'dart-ls' }
   if ($p.Name -eq 'dart.exe' -and $c -match 'flutter_tools\.snapshot"? run .*-d web-server') { return 'dev-server' }
-  if ($p.Name -eq 'python.exe' -and $c -match 'gcloud\.py') { return 'gcloud-hang' }
+  if ($p.Name -eq 'python.exe' -and $c -match 'gcloud\.py') {
+    # 로그인(auth login·application-default login)은 사람이 인증 코드를 넣기를 기다리는 정상 대기다
+    if ($c -match '\bauth\s+(application-default\s+)?login\b') { return 'gcloud-login' }
+    return 'gcloud-hang'
+  }
   return $null
 }
 
