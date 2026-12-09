@@ -110,6 +110,7 @@ CLAUDE.md 전체 템플릿은 이 레포의 `CLAUDE.md`를 복사해 사용하�
 | `skills/writing-policy` | Step 7 | 기획 정책서 + 개발 독스 작성 |
 | `skills/artifact-publishing` | 상황부 | 내부 공유 페이지(Claude Artifact) 게시·동기화·권한 |
 | `skills/ui-mockup` | 상황부 | 화면 시안 — 실제 화면 캡처를 바탕에 깐 Design 캔버스, 바뀌는 자리만 그리기 |
+| `skills/image-gen` | 상황부 | 채팅 에이전트(ChatGPT 웹)로 캐릭터·스티커 이미지 생성 — 레퍼런스 첨부·순차 실행·검수·후처리 |
 
 ## 프로젝트별 오버라이드
 
