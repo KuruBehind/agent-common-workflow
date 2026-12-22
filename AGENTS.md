@@ -81,6 +81,7 @@
 | `diagnosing-bugs` | 어려운 버그·성능 회귀 진단 (피드백 루프 우선 6단계) |
 | `ui-mockup` | 화면 시안을 만들 때 — 기본은 실제 화면 캡처를 바탕에 깐 Design 캔버스(피그마식 아트보드), 바뀌는 자리만 그리기·장면별 아트보드·캡처 절차 |
 | `e2e-qa` | 화면 기능을 dev 에서 실제 조작해 확인할 때 — 에이전트가 브라우저를 직접 조작(Playwright·CDP), 인증만 사용자에게 요청, 여러 서비스는 한 프로필의 탭으로, 화면+데이터 짝 확인 |
+| `image-gen` | 채팅 에이전트(ChatGPT 웹 등)로 캐릭터·일러스트·스티커·캐릭터 시트를 만들 때 — 실제 Chrome(CDP 9250) 조작, 레퍼런스 시트 첨부 필수, 같은 세트는 한 대화에서 이어서·순차 실행, 축소 비교 검수, 배경 제거·webp. 캐릭터·규격·계정은 프로젝트 스킬 |
 | `gcloud` | GCP 로그 조회, Cloud Functions/Scheduler 관리 |
 | `firebase-deploy-safety` | Firebase Functions 배포 — 공유 codebase 파괴 방지 (2026-07-07 함수 23개 전멸 사고 재발 방지) |
 | `ralph-loop` | Step 4 — 정적 검증·빌드 오류 자동 반복 수정 루프 |
