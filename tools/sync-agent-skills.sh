@@ -12,6 +12,7 @@
 #   1) 공통 스킬 → 사용자 스코프(~/.claude/skills, ~/.agents/skills)
 #      → 크로스레포 접근·권한 프롬프트 없이 모든 레포에서 조건부 로드된다.
 #        (상시 @import 하던 1,400여 줄이 필요할 때만 로드되도록 바뀜)
+#      → 스킬 단위로 교체한다. 사용자가 따로 설치한 스킬은 남는다(sync_user_scope 주석).
 #   2) 레포 고유 스킬 <repo>/.agents/skills → <repo>/.claude/skills
 #      → .agents/ 가 정본(벤더 중립), .claude/ 는 생성물. 둘 다 커밋한다.
 #        (gitignore 하면 클론 직후 sync 안 돌린 사람이 스킬을 조용히 잃는다)
@@ -39,9 +40,33 @@ replace_dir() {
   total=$((total + n))
 }
 
+# 사용자 스코프는 스킬 단위로만 교체한다 — 디렉토리를 통째로 지우면 사용자가 따로 설치한 스킬
+# (플러그인·개인 스킬)까지 sync 할 때마다 사라진다. 이전에 이 스크립트가 배포한 목록(.synced-<레포명>)에
+# 있던 것 중 공통 레포에서 없어진 스킬만 지운다.
+sync_user_scope() {
+  local src="$1" dst="$2" label="$3"
+  local manifest="$dst/.synced-$(basename "$COMMON_ROOT")" next n=0 name
+  mkdir -p "$dst"
+  next="$(mktemp)"
+  if [ -f "$manifest" ]; then
+    while IFS= read -r name; do
+      [ -n "$name" ] && [ ! -f "$src/$name/SKILL.md" ] && rm -rf "${dst:?}/$name" && echo "  - 제거: $name"
+    done < "$manifest"
+  fi
+  for d in "$src"/*/; do
+    [ -f "$d/SKILL.md" ] || continue
+    name="$(basename "$d")"
+    rm -rf "${dst:?}/$name"; cp -r "$d" "$dst/$name"
+    echo "$name" >> "$next"; n=$((n + 1))
+  done
+  mv "$next" "$manifest"
+  echo "  ${label} → ${dst}  (${n}개)"
+  total=$((total + n))
+}
+
 echo "== 1) 공통 스킬 → 사용자 스코프 (모든 레포에서 조건부 로드) =="
-replace_dir "$COMMON_ROOT/skills" "$HOME/.claude/skills" "Claude"
-replace_dir "$COMMON_ROOT/skills" "$HOME/.agents/skills" "Codex "
+sync_user_scope "$COMMON_ROOT/skills" "$HOME/.claude/skills" "Claude"
+sync_user_scope "$COMMON_ROOT/skills" "$HOME/.agents/skills" "Codex "
 
 for ws in "$@"; do
   ws="$(cd "$ws" && pwd)"
